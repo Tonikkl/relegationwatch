@@ -1,0 +1,45 @@
+name: Refresh football data
+on:
+  push:
+    paths:
+      - '.github/workflows/football-data.yml'
+      - 'scripts/update-data.mjs'
+      - 'engine.js'
+  workflow_dispatch:
+    inputs:
+      rebuild_history:
+        description: Validate and build completed-season archives (reuses local match data)
+        type: boolean
+        default: false
+  schedule:
+    - cron: '17 */6 * * *'
+permissions:
+  contents: write
+concurrency:
+  group: football-data
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Initialise historical archives
+        if: github.event_name == 'push' || inputs.rebuild_history == true
+        run: node scripts/update-data.mjs history
+      - name: Refresh current season
+        if: always() && !cancelled()
+        run: node scripts/update-data.mjs current
+      - name: Commit validated data
+        if: always() && !cancelled()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/
+          if ! git diff --cached --quiet; then
+            git commit -m "Update validated football data"
+            git push
+          fi
