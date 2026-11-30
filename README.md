@@ -1,21 +1,30 @@
-# relegation.watch
-A no-build, static Bundesliga historical comparison site. No API key, account database, package installation or server required.
+# Relegation Watch — beta
 
-## Run locally
-Open `index.html` in a browser with internet access. It retrieves and validates the same historical archive as the original working calculator. The snapshot is available immediately, but the historical calculations will not be displayed until every season passes validation. CSV upload is available under Methodology if the remote sources fail.
+Static football statistics site. No build, backend, accounts, API keys, ads, analytics or location lookup service.
 
-## Publish on GitHub Pages (noncommercial prototype)
-1. Create a public repository at https://github.com/new, e.g. `relegationwatch`.
-2. Before public launch, resolve the legal notice requirement (German MStV §18 and, where applicable, DDG §5), privacy notice and upstream dataset permissions. The placeholder legal notice was removed at the owner's request; this does not establish an exemption.
-3. Upload `index.html` and `README.md` to the root (not inside a directory), commit to `main`.
-4. Open Settings → Pages → Build and deployment → Deploy from a branch. Select `main`, `/ (root)`, Save.
-5. Your URL will be `https://tonikkl.github.io/relegationwatch/`. A user-site repo called `YOUR-USERNAME.github.io` instead publishes at the root URL.
+## Competitions
 
-## Scope and maintenance
-- 31 completed Bundesliga seasons (1995/96–2025/26); actual games played, 3/1/0 points, successful play-offs included. Full archive validation is mandatory. The historical boundary is min survivor points minus one; not a prediction.
-- 18 current clubs; built-in 30 Nov 2026 snapshot. A current-season CSV from the same repo is attempted at startup and on refresh. If absent or stale, the dated snapshot is retained. The next-season membership, year range and playoff checks must be updated for 2027/28. No automatic multi-season rollover.
-- No badges, ads, third-party fonts, analytics trackers, cookies or external JS libraries. The project makes browser-side CSV requests to GitHub and DataHub. Country.is is called automatically on arrival (it receives the visitor's IP); only the country code is used. Browser time zone/language is the fallback. No country prompt, storage or cookie. Explicit league links and manual choices take precedence. Only Bundesliga is currently implemented.
-- The current league table is derived from completed matches (P/W/D/L/GD/Pts), sorted by points, goal difference and goals scored. Exact ties share a rank; administrative deductions and further official tie-breakers are not included. Plot checkboxes, Bottom 3/All/None presets and a multi-club PNG export operate independently of the table ranking.
-- Club selection uses the History API with readable query-string slugs, back/forward navigation and old link compatibility. No page reload or new archive download is required for a selection.
-- History data repository declares PDDL; upstream football-data.co.uk commercial permission remains unresolved. Source disclosure is not a clearance. Resolve before monetizing.
-- GitHub Pages has restrictions on use as free business hosting. Use a suitable host (e.g. Cloudflare Pages, subject to its terms) if turning this into an advertising business. The same static files can move without code changes. AdSense requires site acceptance and applicable consent/privacy compliance; no revenue is guaranteed.
+Bundesliga, Premier League, La Liga, Serie A, Ligue 1, plus the UEFA Champions League, Europa League and Conference League league phases.
+
+- Five domestic leagues: browser-side archive calculation for every season from 1995/96 through 2025/26. Full archive validation is required before displaying the historical boundary. Results are compared after the same number of matches played, even across changes in league size. France's shortened 2019/20 season is supported. Survival is defined by next-season membership, including play-offs; points deductions are not included.
+- UEFA: 36 clubs, top eight directly into the round of 16, 9–24 into knockout phase play-offs, 25–36 eliminated. Champions League includes both completed new-format seasons (288 matches). The Europa and Conference League historical boundaries are not yet available: no substitute/sample line is shown.
+- Current tables: dated results snapshot in data/current.json, updated from open-matchday's results CSV on arrival or refresh. Results are validated before replacing the snapshot. UEFA league-phase matches are limited to the applicable matchdays and scheduled end dates. Table tie-breakers are provisional (points, goal difference, goals scored, available UEFA away/win criteria); exact remaining ties share a rank, no administrative adjustments.
+- English, Deutsch, Español, Italiano, Français. Local browser time zone and language inform the initial competition and language, without IP lookup or geolocation permission prompts. Explicit URL parameters and manual choices take precedence.
+- History API navigation, per-club chart checkboxes, PNG and CSV exports. Domestic leagues default to the bottom three; UEFA defaults to clubs around the elimination cutoff.
+
+## Development
+
+Serve these files from a static HTTP server (e.g. `python -m http.server 8000`). GitHub Pages: Settings → Pages → deploy from main, root. The current build is a noncommercial prototype.
+
+## Sources and rights
+
+- Historical domestic CSVs: https://github.com/datasets/football-datasets (PDDL 1.0; upstream football-data.co.uk). DataHub is the fallback.
+- Current scores: https://github.com/oladeeayo/open-matchday (noncommercial terms, attribution required, upstream terms apply). We store only fixture dates, teams and scores, not betting odds or proprietary statistics.
+- Historical Champions League: https://github.com/openfootball/champions-league (CC0); the 2024/25 and 2025/26 league phases are extracted and validated.
+- UEFA regulations: https://www.uefa.com/uefachampionsleague/news/0268-12157d69ce2d-9f011c70f6fa-1000/
+
+Commercial permissions for upstream sources remain unresolved. Review these, the legal notice requirement, privacy compliance and hosting terms before public/commercial launch. GitHub Pages is not intended as free commercial business hosting. The site does not collect user accounts or set its own cookies. External data hosts receive ordinary network request information.
+
+## Known limitations
+
+No season rollover yet; 2026/27 snapshots, roster changes and historical ranges need updating for the next season. No claim of mathematical survival/qualification probability; boundaries describe history only. Full historical domestic validation runs in the visitor's browser; individual real seasons, exceptional season sizes, current standings for all eight competitions and mock DOM navigation were tested in development, but the live deployed site has not been browser-tested.
