@@ -6,9 +6,9 @@ const RW = (function createEngine(){
  "la-liga":{name:"La Liga",country:"ES",size:20,down:3,playoff:false,max:38,source:"ESP_1_la-liga",hub:"spanish-la-liga"},
  "serie-a":{name:"Serie A",country:"IT",size:20,down:3,playoff:false,max:38,source:"ITA_1_serie-a",hub:"italian-serie-a"},
  "ligue-1":{name:"Ligue 1",country:"FR",size:18,down:2,playoff:true,max:34,source:"FRA_1_ligue-1",hub:"french-ligue-1"},
- "champions-league":{name:"Champions League",size:36,max:8,uefa:true,source:"UEFA_1_champions-league"},
- "europa-league":{name:"Europa League",size:36,max:8,uefa:true,source:"UEFA_1_europa-league"},
- "conference-league":{name:"Conference League",size:36,max:6,uefa:true,source:"UEFA_1_conference-league"}};
+ "champions-league":{name:"Champions League",size:36,max:8,uefa:true,end:"2027-01-27",source:"UEFA_1_champions-league"},
+ "europa-league":{name:"Europa League",size:36,max:8,uefa:true,end:"2027-01-28",source:"UEFA_1_europa-league"},
+ "conference-league":{name:"Conference League",size:36,max:6,uefa:true,end:"2026-12-17",source:"UEFA_1_conference-league"}};
  const aliases={
  "bundesliga":{borussiamgladbach:"mgladbach",fsvmainz:"mainz",mainz05:"mainz",fsvmainz05:"mainz","1fsvmainz05":"mainz",bayerleverkusen:"leverkusen",bayer04leverkusen:"leverkusen",borussiadortmund:"dortmund",vfbstuttgart:"stuttgart",tsghoffenheim:"hoffenheim",fcaugsburg:"augsburg",scfreiburg:"freiburg",monchengladbach:"mgladbach",borussiamonchengladbach:"mgladbach",bayernmunchen:"bayernmunich",fcbayernmunchen:"bayernmunich",koln:"fckoln","1fckoln":"fckoln",eintrachtfrankfurt:"einfrankfurt",hamburgersv:"hamburg",vflbochum:"bochum",scpaderborn07:"paderborn",sv07elversberg:"elversberg",energiecottbus:"cottbus",arminiabielefeld:"bielefeld",fortunedusseldorf:"dusseldorf",fortunadusseldorf:"dusseldorf",greutherfuerth:"greutherfurth","1fcunionberlin":"unionberlin",fcschalke04:"schalke04",svwerderbremen:"werderbremen",fcstpauli:"stpauli",vflwolfsburg:"wolfsburg"},
  "premier-league":{manutd:"manunited",manchesterunited:"manunited",manchestercity:"mancity",spurs:"tottenham",tottenhamhotspur:"tottenham",nottinghamforest:"nottmforest",nottsforest:"nottmforest",newcastleunited:"newcastle",brightonhovealbion:"brighton",brightonandhovealbion:"brighton",coventrycity:"coventry",hullcity:"hull",ipswichtown:"ipswich",leedsunited:"leeds",wolverhampton:"wolves",wolverhamptonwanderers:"wolves",westhamunited:"westham",sheffieldwednesday:"sheffieldweds"},
@@ -32,7 +32,7 @@ const RW = (function createEngine(){
  const cols=(current?["date","home","away","ft_home","ft_away"]:["Date","HomeTeam","AwayTeam","FTHG","FTAG"]).map(k=>h.indexOf(k));if(cols.some(i=>i<0))throw Error("CSV columns missing");
  const round=h.indexOf("gw"),games=[],names=new Map(),pairs=new Set();
  for(const l of lines){const a=parseLine(l),[d,home,away,hs,as]=cols.map(i=>a[i]);if(!home&&!away)continue;
- if(current&&leagues[id].uefa){const gw=+a[round];if(!Number.isInteger(gw)||gw<1||gw>leagues[id].max)continue;}
+ if(current&&leagues[id].uefa){const gw=+a[round];if(!Number.isInteger(gw)||gw<1||gw>leagues[id].max||dateKey(d)>leagues[id].end)continue;}
  if(!home||!away||!/^\d+$/.test(hs)||!/^\d+$/.test(as)){if(current)continue;throw Error("Invalid completed result");}
  const homeId=norm(id,home),awayId=norm(id,away),k=(leagues[id].uefa?[homeId,awayId].sort():[homeId,awayId]).join("|");if(homeId===awayId||pairs.has(k))throw Error("Duplicate fixture: "+k);
  pairs.add(k);names.set(homeId,home);names.set(awayId,away);games.push({date:dateKey(d),h:homeId,a:awayId,hs:+hs,as:+as});}
