@@ -38,29 +38,38 @@
   if(id===league)render();
  }
  async function request(url,kind="text"){const res=await fetch(url,{signal:AbortSignal.timeout(15000),credentials:"omit",referrerPolicy:"no-referrer"});if(!res.ok)throw Error(`${res.status} ${url}`);return kind==="json"?res.json():res.text();}
- async function live(id){const s=getState(id);if(s.liveLoading)return;s.liveLoading=true;
-  try{const raw=await request(`${rawRoot}oladeeayo/open-matchday/master/data/${E.leagues[id].source}/results_2627.csv`);const data=E.readCSV(id,raw,true);E.validateCurrent(id,data,s.data?.games.length||0);if(s.latest&&data.games.at(-1).date<s.latest)throw Error("Stale results");setCurrent(id,data,true);if(!s.history&&!s.loading)historical(id);}catch(e){console.warn("Current results",id,e);}finally{s.liveLoading=false;if(id===league)render();}
+ const ownRaw=rawRoot+"Tonikkl/relegationwatch/main/";
+ let latestSnapshotPromise=null;
+ async function newestSnapshot(force=false){
+  if(force||!latestSnapshotPromise){latestSnapshotPromise=request(ownRaw+"data/current.json","json").then(x=>{if(x.season!==2026||!x.leagues)throw Error("Invalid current data");return x;}).catch(e=>{latestSnapshotPromise=null;throw e;});}
+  return latestSnapshotPromise;
  }
- async function historicCSV(id,y){const file=`season-${E.code(y)}.csv`,urls=[`${rawRoot}datasets/football-datasets/main/datasets/${id}/${file}`,`https://datahub.io/football/${E.leagues[id].hub}/_r/-/${file}`];let err;
-  for(const url of urls)try{return await request(url);}catch(e){err=e;}throw err;
+ async function live(id,force=false){const s=getState(id);if(s.liveLoading)return;s.liveLoading=true;
+  try{const latest=await newestSnapshot(force),entry=latest.leagues[id];if(!entry)throw Error("Missing competition");const data=E.fromSnapshot(id,entry);E.validateCurrent(id,data,s.data?.games.length||0);if(s.latest&&data.games.at(-1).date<s.latest)throw Error("Stale results");setCurrent(id,data,true);if(!s.history&&!s.loading)historical(id);}catch(e){console.warn("Current results",id,e);}finally{s.liveLoading=false;if(id===league)render();}
+ }
+ function validateHistory(id,h){
+  const l=E.leagues[id],expected=l.uefa?2:31;
+  if(!h||h.audit?.length!==expected||h.bounds?.length!==l.max||!Array.isArray(h.all)||h.all.length!==h.audit.reduce((n,x)=>n+x.clubs,0)||h.matches!==h.audit.reduce((n,x)=>n+x.matches,0))throw Error("Incomplete history cache");
+  if(h.audit.some((x,i)=>x.year!==(l.uefa?2024:1995)+i)||h.all.some(o=>!Array.isArray(o.p)||!o.p.length||typeof o.retained!=="boolean"||o.p.some((p,i)=>!Number.isInteger(p)||p<0||(i?p-o.p[i-1]:p)>3||(i&&p<o.p[i-1]))))throw Error("Invalid history cache");
+  for(let i=0;i<l.max;i++){
+   const eligible=h.all.filter(o=>o.retained&&o.p.length>i),min=Math.min(...eligible.map(o=>o.p[i])),direct=l.uefa?Math.min(...eligible.filter(o=>o.direct).map(o=>o.p[i])):null;
+   if(h.bounds[i].min!==(Number.isFinite(min)?min:null)||h.bounds[i].direct!==(Number.isFinite(direct)?direct:null))throw Error("History threshold mismatch");
+  }
+  return h;
  }
  async function historical(id,localFiles=null){
   const s=getState(id),l=E.leagues[id];if(s.loading||s.history&&!localFiles||!s.data)return;s.loading=true;s.progress=0;s.total=l.uefa?2:31;s.historyStatus="historyPending";if(id===league)render();
   try{
-   if(l.uefa){
-    if(id!=="champions-league"){s.historyStatus="noHistory";return;}
-    const cached=await request(`data/history/${id}.json`,"json");
-    if(cached.audit.length!==2||cached.matches!==288||cached.all.length!==72||cached.bounds.length!==l.max)throw Error("UEFA archive validation");
-    s.history=cached;
+   if(l.uefa&&id!=="champions-league"){s.historyStatus="noHistory";return;}
+   if(localFiles&&!l.uefa){
+    const data=new Map();
+    for(const file of localFiles){const m=file.name.match(/season-(\d{4})\.csv$/i),y=m&&E.years.find(y=>E.code(y)===m[1]);if(y){const d=E.readCSV(id,await file.text());E.validateSeason(id,y,d);data.set(y,d);}}
+    if(data.size!==E.years.length)throw Error("Incomplete local archive");
+    s.history=validateHistory(id,E.domesticHistory(id,data,s.data.names));
    }else{
-    const data=new Map(),errors=[];
-    if(localFiles){
-     for(const file of localFiles){const m=file.name.match(/season-(\d{4})\.csv$/i),y=m&&E.years.find(y=>E.code(y)===m[1]);if(y){const d=E.readCSV(id,await file.text());E.validateSeason(id,y,d);data.set(y,d);}}
-    }else{
-     const queue=E.years.slice();await Promise.all(Array.from({length:5},async()=>{while(queue.length){const y=queue.shift();try{const d=E.readCSV(id,await historicCSV(id,y));E.validateSeason(id,y,d);data.set(y,d);s.progress++;if(id===league)statusLine();}catch(e){errors.push(`${E.season(y)}: ${e.message}`);}}}));
-    }
-    if(errors.length||data.size!==E.years.length)throw Error(errors[0]||"Incomplete season archive");
-    s.history=E.domesticHistory(id,data,s.data.names);
+    const path="data/history/"+id+".json";
+    try{s.history=validateHistory(id,await request(path,"json"));}
+    catch(e){s.history=validateHistory(id,await request(ownRaw+path,"json"));}
    }
    s.historyStatus="validated";
   }catch(e){console.warn("Historical data",id,e);s.historyStatus="failed";}finally{s.loading=false;if(id===league)render();}
@@ -114,7 +123,7 @@
  $("league").onchange=()=>navigate($("league").value,null);
  $("club").onchange=()=>chooseClub($("club").value);
  $("language").onchange=()=>{lang=$("language").value;explicitLang=true;syncURL("replace");render();};
- $("refresh").onclick=()=>{live(league);if(!getState().history)historical(league);};
+ $("refresh").onclick=()=>{live(league,true);if(!getState().history)historical(league);};
  $("local").onclick=()=>historical(league,Array.from($("files").files));
  $("bottomThree").onclick=()=>preset("bottom");$("showAll").onclick=()=>preset("all");$("hideAll").onclick=()=>preset("none");
  $("share").onclick=async()=>{const u=syncURL("replace");try{await navigator.clipboard.writeText(u.href);$("share").textContent=t("copied");setTimeout(()=>$("share").textContent=t("share"),1400);}catch{prompt(t("share"),u.href);}};
