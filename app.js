@@ -28,7 +28,7 @@
  function resolveClub(s,value){return s.rows.find(r=>r.c.id===value||r.c.slug===value||E.norm(league,value||"")===r.c.id)?.c.id||s.rows.at(-1)?.c.id||null;}
  function defaultPlots(s,id){return new Set(E.leagues[id].uefa?s.rows.filter(r=>r.rank>=22&&r.rank<=26).map(r=>r.c.id):s.rows.slice(-3).map(r=>r.c.id));}
  function syncURL(mode="push"){const s=getState(),c=focused(s),u=new URL(location.href);u.searchParams.set("league",league);if(c)u.searchParams.set("club",c.c.slug);else u.searchParams.delete("club");if(explicitLang)u.searchParams.set("lang",lang);else u.searchParams.delete("lang");try{if(u.href!==location.href)history[mode==="replace"?"replaceState":"pushState"](null,"",u);}catch{}return u;}
- function labels(){document.documentElement.lang=lang;$("language").value=lang;$("language").setAttribute("aria-label",t("language"));document.querySelectorAll("[data-t]").forEach(el=>{el.textContent=t(el.dataset.t);});$("league").value=league;$("leagueTitle").textContent=E.leagues[league].name;$("methodText").textContent=t(E.leagues[league].uefa?"methodUEFA":"methodDomestic");$("tableFoot").textContent=t(E.leagues[league].uefa?"uefaNote":E.leagues[league].playoff?"playoffNote":"domesticNote");$("offlineBox").hidden=!!E.leagues[league].uefa;$("range").textContent=E.leagues[league].uefa?"2024/25–2025/26":"1995/96–2025/26";}
+ function labels(){document.documentElement.lang=lang;$("language").value=lang;$("language").setAttribute("aria-label",t("language"));document.querySelectorAll("[data-t]").forEach(el=>{el.textContent=t(el.dataset.t);});$("league").value=league;const groups=$("league").querySelectorAll("optgroup");if(groups[0])groups[0].label=t("domesticGroup");$("leagueTitle").textContent=E.leagues[league].name;$("methodText").textContent=t(E.leagues[league].uefa?"methodUEFA":"methodDomestic");$("tableFoot").textContent=t(E.leagues[league].uefa?"uefaNote":E.leagues[league].playoff?"playoffNote":"domesticNote");$("offlineBox").hidden=!!E.leagues[league].uefa;$("range").textContent=E.leagues[league].uefa?(league==="champions-league"?"2024/25–2025/26":t("leaguePhase")):"1995/96–2025/26";}
  function setCurrent(id,data,live){const s=getState(id),l=E.leagues[id],old=s.focus;
   E.validateCurrent(id,data,s.data?.games.length||0);
   if(s.data&&[...s.data.names.keys()].some(k=>!data.names.has(k)))throw Error("Current roster changed");
@@ -39,7 +39,7 @@
  }
  async function request(url,kind="text"){const res=await fetch(url,{signal:AbortSignal.timeout(15000),credentials:"omit",referrerPolicy:"no-referrer"});if(!res.ok)throw Error(`${res.status} ${url}`);return kind==="json"?res.json():res.text();}
  async function live(id){const s=getState(id);if(s.liveLoading)return;s.liveLoading=true;
-  try{const raw=await request(`${rawRoot}oladeeayo/open-matchday/master/data/${E.leagues[id].source}/results_2627.csv`);const data=E.readCSV(id,raw,true);E.validateCurrent(id,data,s.data?.games.length||0);if(s.latest&&data.games.at(-1).date<s.latest)throw Error("Stale results");setCurrent(id,data,true);}catch(e){console.warn("Current results",id,e);}finally{s.liveLoading=false;if(id===league)render();}
+  try{const raw=await request(`${rawRoot}oladeeayo/open-matchday/master/data/${E.leagues[id].source}/results_2627.csv`);const data=E.readCSV(id,raw,true);E.validateCurrent(id,data,s.data?.games.length||0);if(s.latest&&data.games.at(-1).date<s.latest)throw Error("Stale results");setCurrent(id,data,true);if(!s.history&&!s.loading)historical(id);}catch(e){console.warn("Current results",id,e);}finally{s.liveLoading=false;if(id===league)render();}
  }
  async function historicCSV(id,y){const file=`season-${E.code(y)}.csv`,urls=[`${rawRoot}datasets/football-datasets/main/datasets/${id}/${file}`,`https://datahub.io/football/${E.leagues[id].hub}/_r/-/${file}`];let err;
   for(const url of urls)try{return await request(url);}catch(e){err=e;}throw err;
@@ -76,8 +76,8 @@
  }
  function drawChart(s){
   const l=E.leagues[league],shown=s.rows.filter(r=>s.visible.has(r.c.id)),bounds=s.history?.bounds||[],legendItems=[...(bounds.length?[{label:t("threshold"),color:"#222",dash:"6 4"}]:[]),...(l.uefa&&bounds.length?[{label:t("directThreshold"),color:"#777",dash:"2 4"}]:[]),...shown.map(r=>({label:r.c.abbr,color:colour(r,s.rows),dash:dash(r,s.rows)}))];
-  if(l.uefa&&bounds.length)legendItems[0].label=t("minimumQual");
-  const legendRows=Math.ceil(legendItems.length/5),W=780,H=440+Math.max(1,legendRows)*20,L=48,R=38,T=38,B=48+Math.max(1,legendRows)*20,PW=W-L-R,PH=H-T-B;
+  if(l.uefa&&bounds.length)legendItems[0].label=t("qualThreshold");
+  const thresholdRows=bounds.length?(l.uefa?2:1):0,legendRows=thresholdRows+Math.ceil(shown.length/5),W=780,H=440+Math.max(1,legendRows)*20,L=48,R=38,T=38,B=48+Math.max(1,legendRows)*20,PW=W-L-R,PH=H-T-B;
   const step=l.uefa?3:5,ymax=Math.max(l.uefa?l.max*3:35,Math.ceil(Math.max(0,...shown.map(r=>r.pts),...bounds.flatMap(b=>[b.min??0,b.direct??0]))/step)*step);
   const x=n=>L+n*PW/l.max,y=v=>T+PH-v*PH/ymax;
   let svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(l.name+" "+t("chart"))}"><rect width="100%" height="100%" fill="#fff"/><g font-family="Arial,sans-serif" font-size="12" fill="#222"><text x="${L}" y="18" font-size="11">${esc(t("pointsAxis"))}</text><text x="${W-R}" y="18" font-size="11" text-anchor="end" font-weight="bold">${esc(l.name)} · Relegation Watch</text>`;
@@ -92,8 +92,8 @@
   for(const r of shown){if(!r.track.length)continue;const color=colour(r,s.rows);svg+=`<polyline points="${[0,...r.track].map((v,i)=>`${x(i)},${y(v)}`).join(" ")}" stroke="${color}" stroke-width="2.6" stroke-dasharray="${dash(r,s.rows)}" stroke-linejoin="round" fill="none"><title>${esc(r.c.name)}: ${r.pts} ${esc(t("points"))}</title></polyline><circle cx="${x(r.p)}" cy="${y(r.pts)}" r="3" fill="${color}"><title>${esc(r.c.name)}: ${r.pts}</title></circle>`;}
   // Give the historical line descriptions their own rows; club codes fit five per row.
   const legend=legendItems.map(o=>`<span><svg class="legendline" viewBox="0 0 24 7" aria-hidden="true"><path d="M0 3.5H24" stroke="${o.color}" stroke-width="2" stroke-dasharray="${o.dash}"/></svg>${esc(o.label)}</span>`).join("");
-  legendItems.forEach((item,i)=>{const lx=L+(i%5)*136,ly=T+PH+53+Math.floor(i/5)*20,label=item.label.length>16?(item.dash==="6 4"?"−1":item.dash==="2 4"?"Top 8 −1":item.label.slice(0,16)):item.label;svg+=`<path d="M${lx} ${ly}h21" stroke="${item.color}" stroke-width="2.5" stroke-dasharray="${item.dash}"/><text x="${lx+25}" y="${ly+4}" font-size="11">${esc(label)}</text>`;});
-  svg+="</g></svg>";svgText=svg;$("chart").innerHTML=svg;$("chartLegend").innerHTML="";$("chartnote").innerHTML=legendItems.slice(0,l.uefa?2:1).filter(o=>bounds.length&&o.label.length>3).map(o=>esc(o.label)).join(" · ")+(bounds.length?" · "+esc(t("tableRules")):"");$("png").disabled=!s.data;
+  legendItems.forEach((item,i)=>{const k=i-thresholdRows,lx=i<thresholdRows?L:L+(k%5)*136,ly=T+PH+53+(i<thresholdRows?i:thresholdRows+Math.floor(k/5))*20,label=i<thresholdRows?t(i===0?(l.uefa?"qualLine":"survivalLine"):"directLine"):item.label;svg+=`<path d="M${lx} ${ly}h21" stroke="${item.color}" stroke-width="2.5" stroke-dasharray="${item.dash}"/><text x="${lx+25}" y="${ly+4}" font-size="11">${esc(label)}</text>`;});
+  svg+="</g></svg>";svgText=svg;$("chart").innerHTML=svg;$("chartLegend").innerHTML="";$("chartnote").textContent=bounds.length?t("lineNote"):"";$("png").disabled=!s.data;
  }
  function renderSummary(s){const r=focused(s),l=E.leagues[league];$("csv").disabled=!s.history||!r;
   if(!r){$("clubSummary").textContent="";$("escapes").textContent="";return;}
